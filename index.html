@@ -169,49 +169,60 @@
       return rows;
     }
 
-    function parseAndRenderCsv(csvText) {
-      var rows = parseCsvRows(csvText);
-      if (!rows.length) {
-        showKioskStatus("CSV returned no rows.");
-        return;
+function parseAndRenderCsv(csvText) {
+  var rows = parseCsvRows(csvText);
+  if (!rows.length) {
+    showKioskStatus("CSV returned no rows.");
+    return;
+  }
+
+  var passkey = "";
+  var candidates = [];
+  var r = 0;
+  var c = 0;
+
+  for (r = 0; r < rows.length; r++) {
+    for (c = 0; c < rows[r].length; c++) {
+      var val = rows[r][c] ? rows[r][c].replace(/^\s+|\s+$/g, "") : "";
+      if (!val) {
+        continue;
       }
 
-      var passkey = "";
-      var rightTexts = [];
-      var r = 0;
-      var c = 0;
-
-      for (r = 0; r < rows.length; r++) {
-        for (c = 0; c < rows[r].length; c++) {
-          var val = rows[r][c] ? rows[r][c].replace(/^\s+|\s+$/g, "") : "";
-          if (!val) {
-            continue;
-          }
-          if (val.toUpperCase().indexOf("CURRENT SHOP PASSKEY") !== -1 && rows[r + 1] && rows[r + 1][c]) {
-            passkey = rows[r + 1][c].replace(/^\s+|\s+$/g, "");
-          }
-          if (c >= 1 && val.toLowerCase().indexOf("safety talk") === -1) {
-            rightTexts.push(val);
-          }
-        }
+      if (val.toUpperCase().indexOf("CURRENT SHOP PASSKEY") !== -1 && rows[r + 1] && rows[r + 1][c]) {
+        passkey = rows[r + 1][c].replace(/^\s+|\s+$/g, "");
+        continue;
       }
 
-      var passkeyEl = document.getElementById("passkey");
-      var topicEl = document.getElementById("topic");
-      var quoteEl = document.getElementById("quote");
+      // Skip labels, form URLs, and standalone numbers
+      var lower = val.toLowerCase();
+      if (lower.indexOf("safety talk") !== -1) continue;
+      if (lower.indexOf("scan code") !== -1) continue;
+      if (val.indexOf("http://") === 0 || val.indexOf("https://") === 0) continue;
+      if (/^\d+$/.test(val)) continue;
+      if (val === passkey) continue;
 
-      if (passkeyEl && passkey) {
-        passkeyEl.textContent = passkey;
+      if (c >= 1) {
+        candidates.push(val);
       }
-      if (topicEl && rightTexts.length >= 1) {
-        topicEl.textContent = rightTexts[0];
-      }
-      if (quoteEl && rightTexts.length >= 2) {
-        quoteEl.textContent = rightTexts[1];
-      }
-
-      showKioskStatus("");
     }
+  }
+
+  var passkeyEl = document.getElementById("passkey");
+  var topicEl = document.getElementById("topic");
+  var quoteEl = document.getElementById("quote");
+
+  if (passkeyEl && passkey) {
+    passkeyEl.textContent = passkey;
+  }
+  if (topicEl && candidates.length >= 1) {
+    topicEl.textContent = candidates[0];
+  }
+  if (quoteEl && candidates.length >= 2) {
+    quoteEl.textContent = candidates[1];
+  }
+
+  showKioskStatus("");
+}
 
     function updateClock() {
       var now = new Date();
