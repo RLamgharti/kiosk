@@ -93,7 +93,7 @@
   </div>
 
   <script>
-    var csvUrl = "https://google.com";
+    var sheetId = "2PACX-1vTXCgmCIYblnoe6UtZqE6t0MZ-Vy6rNomr6bU37fn02CV7FIbDxs5nCdjHNchoVKWqwVSuNINXTmUDl";
 
     function updateClock() {
       var now = new Date();
@@ -109,48 +109,41 @@
         days[now.getDay()] + ", " + months[now.getMonth()] + " " + now.getDate() + ", " + now.getFullYear() + "  •  " + hours + ":" + mins + " " + ampm;
     }
 
-    function parseCSV(text) {
-      var rows = [], row = [], cell = "", inQuotes = false;
-      for (var i = 0; i < text.length; i++) {
-        var c = text[i], next = text[i + 1];
-        if (c === '"' && inQuotes && next === '"') { cell += '"'; i++; }
-        else if (c === '"') { inQuotes = !inQuotes; }
-        else if (c === ',' && !inQuotes) { row.push(cell.trim()); cell = ""; }
-        else if ((c === '\n' || c === '\r') && !inQuotes) {
-          if (c === '\r' && next === '\n') i++;
-          row.push(cell.trim());
-          rows.push(row);
-          row = []; cell = "";
-        } else { cell += c; }
-      }
-      if (cell || row.length) { row.push(cell.trim()); rows.push(row); }
-      return rows;
-    }
+    window.handleSheetData = function(response) {
+      if (!response || !response.table || !response.table.rows) return;
+      var rows = response.table.rows;
+      var rightTexts = [];
 
-    function fetchSheetData() {
-      var xhr = new XMLHttpRequest();
-      xhr.open("GET", csvUrl + "&t=" + new Date().getTime(), true);
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4 && xhr.status === 200) {
-          var rows = parseCSV(xhr.responseText);
-          var rightTexts = [];
-          for (var r = 0; r < rows.length; r++) {
-            for (var c = 0; c < rows[r].length; c++) {
-              var val = rows[r][c];
-              if (!val) continue;
-              if (val.toUpperCase().indexOf("CURRENT SHOP PASSKEY") !== -1 && rows[r + 1] && rows[r + 1][c]) {
-                document.getElementById("passkey").innerText = rows[r + 1][c];
-              }
-              if (c >= 1 && val.toLowerCase().indexOf("safety talk") === -1) {
-                rightTexts.push(val);
-              }
+      for (var r = 0; r < rows.length; r++) {
+        var cells = rows[r].c || [];
+        for (var c = 0; c < cells.length; c++) {
+          var val = (cells[c] && cells[c].v !== null) ? String(cells[c].v).trim() : "";
+          if (!val) continue;
+
+          if (val.toUpperCase().indexOf("CURRENT SHOP PASSKEY") !== -1) {
+            if (rows[r + 1] && rows[r + 1].c && rows[r + 1].c[c] && rows[r + 1].c[c].v) {
+              document.getElementById("passkey").innerText = String(rows[r + 1].c[c].v).trim();
             }
           }
-          if (rightTexts.length >= 1) document.getElementById("topic").innerText = rightTexts[0];
-          if (rightTexts.length >= 2) document.getElementById("quote").innerText = rightTexts[1];
+
+          if (c >= 1 && val.toLowerCase().indexOf("safety talk") === -1) {
+            rightTexts.push(val);
+          }
         }
-      };
-      xhr.send();
+      }
+
+      if (rightTexts.length >= 1) document.getElementById("topic").innerText = rightTexts[0];
+      if (rightTexts.length >= 2) document.getElementById("quote").innerText = rightTexts[1];
+    };
+
+    function fetchSheetData() {
+      var oldScript = document.getElementById("sheet-jsonp");
+      if (oldScript) oldScript.parentNode.removeChild(oldScript);
+
+      var script = document.createElement("script");
+      script.id = "sheet-jsonp";
+      script.src = "https://google.com" + sheetId + "/gviz/tq?gid=0&tqx=responseHandler:handleSheetData&t=" + new Date().getTime();
+      document.body.appendChild(script);
     }
 
     updateClock();
