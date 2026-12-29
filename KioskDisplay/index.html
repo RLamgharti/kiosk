@@ -1,34 +1,162 @@
-var csvUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTXCgmCIYblnoe6UtZqE6t0MZ-Vy6rNomr6bU37fn02CV7FIbDxs5nCdjHNchoVKWqwVSuNINXTmUDl/pub?gid=0&single=true&output=csv";
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Powell Shop - Kiosk Display</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, Helvetica, Arial, sans-serif;
+      margin: 0;
+      padding: 24px;
+      background: #ffffff;
+      color: #000000;
+    }
+    .table-layout {
+      display: table;
+      width: 100%;
+      table-layout: fixed;
+    }
+    .left {
+      display: table-cell;
+      width: 42%;
+      vertical-align: top;
+      text-align: center;
+      padding-right: 16px;
+    }
+    .right {
+      display: table-cell;
+      width: 58%;
+      vertical-align: top;
+      padding-left: 20px;
+    }
+    .label {
+      font-size: 13px;
+      font-weight: bold;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .passkey {
+      font-size: 26px;
+      font-weight: bold;
+      margin-bottom: 18px;
+    }
+    .qr {
+      width: 240px;
+      height: 240px;
+      margin: 8px auto;
+      display: block;
+    }
+    .timestamp {
+      font-size: 15px;
+      margin-top: 10px;
+      color: #222222;
+    }
+    .safety-title {
+      font-size: 15px;
+      font-weight: bold;
+      color: #cc0000;
+      margin-top: 30px;
+    }
+    .topic {
+      font-size: 20px;
+      font-weight: bold;
+      margin: 12px 0 20px 0;
+    }
+    .bubble {
+      border: 3px solid #c5d1e8;
+      border-radius: 36px;
+      padding: 28px 32px;
+      font-size: 19px;
+      font-style: italic;
+      line-height: 1.4;
+      color: #5c164e;
+      background: #fcfdff;
+    }
+  </style>
+</head>
+<body>
+  <div class="table-layout">
+    <div class="left">
+      <div class="label">CURRENT SHOP PASSKEY:</div>
+      <div class="passkey" id="passkey">--</div>
+      <div class="label">SCAN CODE TO RETURN EQUIPMENT</div>
+      <img class="qr" src="qr.png" alt="QR Code">
+      <div class="timestamp" id="clock"></div>
+    </div>
+    <div class="right">
+      <div class="safety-title">Safety Talk..:</div>
+      <div class="topic" id="topic">Loading...</div>
+      <div class="bubble" id="quote">Loading...</div>
+    </div>
+  </div>
 
-function fetchSheetData() {
-  fetch(csvUrl + "&t=" + Date.now(), { cache: "no-store" })
-    .then(function (res) {
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      return res.text();
-    })
-    .then(function (text) {
-      var rows = parseCSV(text);
-      var rightTexts = [];
+  <script>
+    var csvUrl = "https://google.com";
 
-      for (var r = 0; r < rows.length; r++) {
-        for (var c = 0; c < rows[r].length; c++) {
-          var val = rows[r][c];
-          if (!val) continue;
+    function updateClock() {
+      var now = new Date();
+      var days = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+      var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+      var hours = now.getHours();
+      var mins = now.getMinutes();
+      var ampm = hours >= 12 ? "PM" : "AM";
+      hours = hours % 12;
+      hours = hours ? hours : 12;
+      mins = mins < 10 ? "0" + mins : mins;
+      document.getElementById("clock").innerText =
+        days[now.getDay()] + ", " + months[now.getMonth()] + " " + now.getDate() + ", " + now.getFullYear() + "  •  " + hours + ":" + mins + " " + ampm;
+    }
 
-          if (val.toUpperCase().indexOf("CURRENT SHOP PASSKEY") !== -1 && rows[r + 1] && rows[r + 1][c]) {
-            document.getElementById("passkey").innerText = rows[r + 1][c];
-          }
-
-          if (c >= 1 && val.toLowerCase().indexOf("safety talk") === -1) {
-            rightTexts.push(val);
-          }
-        }
+    function parseCSV(text) {
+      var rows = [], row = [], cell = "", inQuotes = false;
+      for (var i = 0; i < text.length; i++) {
+        var c = text[i], next = text[i + 1];
+        if (c === '"' && inQuotes && next === '"') { cell += '"'; i++; }
+        else if (c === '"') { inQuotes = !inQuotes; }
+        else if (c === ',' && !inQuotes) { row.push(cell.trim()); cell = ""; }
+        else if ((c === '\n' || c === '\r') && !inQuotes) {
+          if (c === '\r' && next === '\n') i++;
+          row.push(cell.trim());
+          rows.push(row);
+          row = []; cell = "";
+        } else { cell += c; }
       }
+      if (cell || row.length) { row.push(cell.trim()); rows.push(row); }
+      return rows;
+    }
 
-      if (rightTexts.length >= 1) document.getElementById("topic").innerText = rightTexts[0];
-      if (rightTexts.length >= 2) document.getElementById("quote").innerText = rightTexts[1];
-    })
-    .catch(function (err) {
-      console.error("Failed to load sheet:", err);
-    });
-}
+    function fetchSheetData() {
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", csvUrl + "&t=" + new Date().getTime(), true);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4 && xhr.status === 200) {
+          var rows = parseCSV(xhr.responseText);
+          var rightTexts = [];
+          for (var r = 0; r < rows.length; r++) {
+            for (var c = 0; c < rows[r].length; c++) {
+              var val = rows[r][c];
+              if (!val) continue;
+              if (val.toUpperCase().indexOf("CURRENT SHOP PASSKEY") !== -1 && rows[r + 1] && rows[r + 1][c]) {
+                document.getElementById("passkey").innerText = rows[r + 1][c];
+              }
+              if (c >= 1 && val.toLowerCase().indexOf("safety talk") === -1) {
+                rightTexts.push(val);
+              }
+            }
+          }
+          if (rightTexts.length >= 1) document.getElementById("topic").innerText = rightTexts[0];
+          if (rightTexts.length >= 2) document.getElementById("quote").innerText = rightTexts[1];
+        }
+      };
+      xhr.send();
+    }
+
+    updateClock();
+    fetchSheetData();
+    setInterval(updateClock, 10000);
+    setInterval(fetchSheetData, 60000);
+  </script>
+</body>
+</html>
