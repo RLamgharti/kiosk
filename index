@@ -99,7 +99,7 @@
       var CONFIG = {
         // Published Google Sheet CSV URL:
         // File > Share > Publish to web > select sheet > Comma-separated values (.csv)
-        sheetCsvUrl: "https://docs.google.com/spreadsheets/d/e/REPLACE_WITH_PUB_ID/pub?gid=0&single=true&output=csv",
+        sheetCsvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTXCgmCIYblnoe6UtZqE6t0MZ-Vy6rNomr6bU37fn02CV7FIbDxs5nCdjHNchoVKWqwVSuNINXTmUDl/pub?gid=0&single=true&output=csv",
 
         // Base form URL + query param name that accepts the passkey
         formBaseUrl: "https://docs.google.com/forms/d/e/REPLACE_WITH_FORM_ID/viewform",
