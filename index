@@ -3,266 +3,261 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Weekly Check-In Kiosk</title>
+  <title>Powell Shop - Kiosk Display</title>
   <style>
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
       padding: 0;
-      width: 100%;
-      height: 100%;
       background: #0f172a;
       color: #f8fafc;
       font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
     }
-    .kiosk {
-      min-height: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 28px;
-      text-align: center;
-      gap: 20px;
+    .wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 24px;
+      display: table;
+      width: 100%;
+      table-layout: fixed;
     }
-    .title {
+    .left {
+      display: table-cell;
+      width: 44%;
+      vertical-align: top;
+      text-align: center;
+      padding-right: 18px;
+    }
+    .right {
+      display: table-cell;
+      width: 56%;
+      vertical-align: top;
+      padding-left: 18px;
+    }
+    .label {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #94a3b8;
+      margin-bottom: 6px;
+    }
+    .passkey {
       font-size: 32px;
       font-weight: 700;
-      letter-spacing: 0.02em;
+      color: #38bdf8;
+      font-family: Menlo, Monaco, Consolas, monospace;
+      margin-bottom: 18px;
     }
-    .subtitle {
-      font-size: 18px;
-      color: #94a3b8;
-    }
-    .qr-frame {
+    .qr-box {
       background: #ffffff;
-      padding: 20px;
-      border-radius: 18px;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
-      min-width: 320px;
-      min-height: 320px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      border-radius: 16px;
+      padding: 16px;
+      display: inline-block;
+      min-width: 272px;
+      min-height: 272px;
     }
-    .passkey-box {
+    .qr-box img, .qr-box canvas {
+      display: block;
+      margin: 0 auto;
+      max-width: 240px;
+      max-height: 240px;
+    }
+    .clock {
+      margin-top: 14px;
+      font-size: 15px;
+      color: #cbd5e1;
+    }
+    .safety-label {
+      font-size: 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #fca5a5;
+      margin-top: 8px;
+    }
+    .topic {
+      font-size: 24px;
+      font-weight: 700;
+      margin: 10px 0 18px;
+    }
+    .quote {
       background: #1e293b;
       border: 1px solid #334155;
-      border-radius: 12px;
-      padding: 14px 24px;
-      font-size: 24px;
+      border-radius: 18px;
+      padding: 24px;
+      font-size: 20px;
+      font-style: italic;
+      line-height: 1.45;
+      color: #e2e8f0;
     }
-    .passkey-code {
-      font-family: Menlo, Monaco, Consolas, monospace;
-      font-weight: 700;
-      color: #38bdf8;
-      letter-spacing: 0.08em;
-    }
-    .meta {
-      font-size: 14px;
-      color: #64748b;
+    .status {
+      margin-top: 14px;
+      font-size: 13px;
+      color: #94a3b8;
     }
     .error {
+      margin-top: 8px;
+      font-size: 14px;
       color: #fca5a5;
-      font-size: 15px;
-      max-width: 640px;
       min-height: 20px;
     }
   </style>
 </head>
 <body>
-  <main class="kiosk">
-    <div class="title">Scan for Form &amp; Passkey</div>
-    <div class="subtitle">Point your phone camera at the code below</div>
+  <div class="wrap">
+    <div class="left">
+      <div class="label">Current Shop Passkey</div>
+      <div class="passkey" id="passkey">LOADING...</div>
 
-    <div class="qr-frame" id="qr-container" aria-label="Dynamic QR Code"></div>
+      <div class="label">Scan Code to Return Equipment</div>
+      <div class="qr-box" id="qr-container"></div>
 
-    <div class="passkey-box">
-      Passkey: <span class="passkey-code" id="passkey-display">LOADING...</span>
+      <div class="clock" id="clock"></div>
+      <div class="status" id="status">Checking sheet...</div>
+      <div class="error" id="error"></div>
     </div>
 
-    <div class="meta" id="status-display">Checking sheet...</div>
-    <div class="error" id="error-display"></div>
-  </main>
+    <div class="right">
+      <div class="safety-label">Safety Talk</div>
+      <div class="topic" id="topic">Loading topic...</div>
+      <div class="quote" id="quote">Loading safety message...</div>
+    </div>
+  </div>
 
-  <!--
-    Option 1 (Recommended for reliability): Commit qrcode.min.js to your repo next to index.html
-    and use <script src="./qrcode.min.js"></script> so there is zero external CDN dependency.
-    Option 2 (Fallback): CDN build compatible with older browsers.
-  -->
+  <!-- Optional local fallback: upload qrcode.min.js next to index.html if CDN is blocked -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script>
     (function () {
-      // === CONFIGURE THESE FOR YOUR FORM & SHEET ===
       var CONFIG = {
-        // Published Google Sheet CSV URL:
-        // File > Share > Publish to web > select sheet > Comma-separated values (.csv)
         sheetCsvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTXCgmCIYblnoe6UtZqE6t0MZ-Vy6rNomr6bU37fn02CV7FIbDxs5nCdjHNchoVKWqwVSuNINXTmUDl/pub?gid=0&single=true&output=csv",
-
-        // Base form URL + query param name that accepts the passkey
-        formBaseUrl: "https://docs.google.com/forms/d/e/REPLACE_WITH_FORM_ID/viewform",
+        // Optional: set formBaseUrl + passkeyParam to encode the passkey into the QR URL.
+        // Leave formBaseUrl empty ("") to encode the passkey text directly.
+        formBaseUrl: "",
         passkeyParam: "entry.REPLACE_WITH_ENTRY_ID",
-
-        // Where the passkey lives in the CSV (0-based row and column)
-        rowIndex: 1,      // 1 = second row (after header)
-        colIndex: 0,      // 0 = first column (A)
-
-        // Polling interval in ms (300000 = 5 minutes; avoids hammering Sheet/CDN)
-        pollIntervalMs: 300000,
-
-        // QR pixel size
-        qrSize: 300
+        fallbackQrImage: "qr.png",
+        pollMs: 60000,
+        qrSize: 240
       };
 
-      var currentPasskey = "";
-      var qrInstance = null;
+      var lastPasskey = "";
 
       function setText(id, text) {
         var el = document.getElementById(id);
-        if (el) {
-          el.textContent = text;
-        }
+        if (el) el.textContent = text;
       }
 
-      function parseCsv(csvText) {
-        var rows = [];
-        var row = [];
-        var cell = "";
-        var inQuotes = false;
-        var i, ch, next;
+      function updateClock() {
+        var now = new Date();
+        var days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        var h = now.getHours();
+        var m = now.getMinutes();
+        var ampm = h >= 12 ? "PM" : "AM";
+        h = h % 12;
+        if (h === 0) h = 12;
+        var mStr = m < 10 ? "0" + m : String(m);
+        setText(
+          "clock",
+          days[now.getDay()] + ", " + months[now.getMonth()] + " " + now.getDate() + ", " + now.getFullYear() + " • " + h + ":" + mStr + " " + ampm
+        );
+      }
 
-        for (i = 0; i < csvText.length; i++) {
-          ch = csvText.charAt(i);
-          next = csvText.charAt(i + 1);
-
+      function parseCsv(text) {
+        var rows = [], row = [], cell = "", inQuotes = false, i, c, next;
+        for (i = 0; i < text.length; i++) {
+          c = text.charAt(i);
+          next = text.charAt(i + 1);
           if (inQuotes) {
-            if (ch === '"' && next === '"') {
-              cell += '"';
-              i++;
-            } else if (ch === '"') {
-              inQuotes = false;
-            } else {
-              cell += ch;
-            }
+            if (c === '"' && next === '"') { cell += '"'; i++; }
+            else if (c === '"') { inQuotes = false; }
+            else { cell += c; }
+          } else if (c === '"') {
+            inQuotes = true;
+          } else if (c === ",") {
+            row.push(cell);
+            cell = "";
+          } else if (c === "\r" && next === "\n") {
+            row.push(cell); rows.push(row); row = []; cell = ""; i++;
+          } else if (c === "\n" || c === "\r") {
+            row.push(cell); rows.push(row); row = []; cell = "";
           } else {
-            if (ch === '"') {
-              inQuotes = true;
-            } else if (ch === ",") {
-              row.push(cell);
-              cell = "";
-            } else if (ch === "\r" && next === "\n") {
-              row.push(cell);
-              rows.push(row);
-              row = [];
-              cell = "";
-              i++;
-            } else if (ch === "\n" || ch === "\r") {
-              row.push(cell);
-              rows.push(row);
-              row = [];
-              cell = "";
-            } else {
-              cell += ch;
-            }
+            cell += c;
           }
         }
-
-        if (cell.length > 0 || row.length > 0) {
-          row.push(cell);
-          rows.push(row);
-        }
+        if (cell.length || row.length) { row.push(cell); rows.push(row); }
         return rows;
       }
 
-      function buildFormUrl(passkey) {
+      function buildQrPayload(passkey) {
+        if (!CONFIG.formBaseUrl) return passkey;
         var sep = CONFIG.formBaseUrl.indexOf("?") === -1 ? "?" : "&";
-        return (
-          CONFIG.formBaseUrl +
-          sep +
-          encodeURIComponent(CONFIG.passkeyParam) +
-          "=" +
-          encodeURIComponent(passkey)
-        );
+        return CONFIG.formBaseUrl + sep + encodeURIComponent(CONFIG.passkeyParam) + "=" + encodeURIComponent(passkey);
       }
 
       function renderQr(passkey) {
-        var container = document.getElementById("qr-container");
-        var targetUrl = buildFormUrl(passkey);
+        var box = document.getElementById("qr-container");
+        if (!box) return;
+        if (typeof window.QRCode === "function") {
+          box.innerHTML = "";
+          new window.QRCode(box, {
+            text: buildQrPayload(passkey),
+            width: CONFIG.qrSize,
+            height: CONFIG.qrSize,
+            correctLevel: window.QRCode.CorrectLevel.M
+          });
+        } else if (CONFIG.fallbackQrImage) {
+          box.innerHTML = '<img src="' + CONFIG.fallbackQrImage + '" alt="QR Code">';
+          setText("error", "QR library blocked; showing fallback qr.png.");
+        }
+      }
 
-        if (typeof window.QRCode !== "function") {
-          setText("error-display", "QR library failed to load. Commit qrcode.min.js locally.");
-          return;
+      function applySheetRows(rows) {
+        var r, c, val, upper, passkey = "", rightTexts = [];
+        for (r = 0; r < rows.length; r++) {
+          for (c = 0; c < rows[r].length; c++) {
+            val = String(rows[r][c] || "").replace(/^\s+|\s+$/g, "");
+            if (!val) continue;
+            upper = val.toUpperCase();
+            if (upper.indexOf("CURRENT SHOP PASSKEY") !== -1 && rows[r + 1] && rows[r + 1][c]) {
+              passkey = String(rows[r + 1][c]).replace(/^\s+|\s+$/g, "");
+            } else if (c >= 1 && val.toLowerCase().indexOf("safety talk") === -1) {
+              rightTexts.push(val);
+            }
+          }
         }
 
-        container.innerHTML = "";
-        qrInstance = new window.QRCode(container, {
-          text: targetUrl,
-          width: CONFIG.qrSize,
-          height: CONFIG.qrSize,
-          correctLevel: window.QRCode.CorrectLevel.M
-        });
+        if (passkey) {
+          setText("passkey", passkey);
+          if (passkey !== lastPasskey) {
+            lastPasskey = passkey;
+            renderQr(passkey);
+          }
+        }
+        if (rightTexts.length >= 1) setText("topic", rightTexts[0]);
+        if (rightTexts.length >= 2) setText("quote", rightTexts[1]);
       }
 
-      function formatTime(date) {
-        var h = date.getHours();
-        var m = date.getMinutes();
-        var s = date.getSeconds();
-        return (
-          (h < 10 ? "0" + h : h) + ":" +
-          (m < 10 ? "0" + m : m) + ":" +
-          (s < 10 ? "0" + s : s)
-        );
-      }
-
-      function fetchPasskey() {
+      function fetchSheet() {
         var xhr = new XMLHttpRequest();
         var sep = CONFIG.sheetCsvUrl.indexOf("?") === -1 ? "?" : "&";
-        var url = CONFIG.sheetCsvUrl + sep + "_ts=" + (new Date().getTime());
-
-        xhr.open("GET", url, true);
+        xhr.open("GET", CONFIG.sheetCsvUrl + sep + "_ts=" + new Date().getTime(), true);
         xhr.onreadystatechange = function () {
-          var rows, passkey, nowStr;
-
-          if (xhr.readyState !== 4) {
-            return;
-          }
-
-          nowStr = formatTime(new Date());
-
+          if (xhr.readyState !== 4) return;
+          setText("status", "Last checked: " + new Date().toLocaleTimeString());
           if (xhr.status >= 200 && xhr.status < 300) {
-            rows = parseCsv(xhr.responseText);
-            if (!rows[CONFIG.rowIndex] || typeof rows[CONFIG.rowIndex][CONFIG.colIndex] === "undefined") {
-              setText("error-display", "Could not find cell at row " + CONFIG.rowIndex + ", col " + CONFIG.colIndex + ".");
-              return;
-            }
-
-            passkey = rows[CONFIG.rowIndex][CONFIG.colIndex].replace(/^\s+|\s+$/g, "");
-            setText("error-display", "");
-            setText("status-display", "Last checked: " + nowStr);
-
-            if (!passkey) {
-              setText("error-display", "Sheet passkey cell is empty.");
-              return;
-            }
-
-            if (passkey !== currentPasskey) {
-              currentPasskey = passkey;
-              setText("passkey-display", passkey);
-              renderQr(passkey);
-            }
+            setText("error", "");
+            applySheetRows(parseCsv(xhr.responseText));
           } else {
-            setText("status-display", "Last attempt failed at " + nowStr);
-            setText("error-display", "Sheet fetch error (HTTP " + xhr.status + "). Keeping last valid QR.");
+            setText("error", "CSV fetch failed (HTTP " + xhr.status + "). Check Publish to web CSV setting.");
           }
         };
-
         xhr.send(null);
       }
 
-      fetchPasskey();
-      setInterval(fetchPasskey, CONFIG.pollIntervalMs);
+      updateClock();
+      fetchSheet();
+      setInterval(updateClock, 10000);
+      setInterval(fetchSheet, CONFIG.pollMs);
     })();
   </script>
 </body>
