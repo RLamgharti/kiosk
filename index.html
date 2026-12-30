@@ -130,9 +130,8 @@
     (function () {
       var CONFIG = {
         sheetCsvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTXCgmCIYblnoe6UtZqE6t0MZ-Vy6rNomr6bU37fn02CV7FIbDxs5nCdjHNchoVKWqwVSuNINXTmUDl/pub?gid=0&single=true&output=csv",
-        // Optional: set formBaseUrl + passkeyParam to encode the passkey into the QR URL.
-        // Leave formBaseUrl empty ("") to encode the passkey text directly.
-        formBaseUrl: "",
+        formBaseUrl: "https://docs.google.com/forms/d/e/1FAIpQLSfaO4pjtji81jKZTjl3SfbV28jwc43guUqtgXlCg6Qz9T2Nvw/viewform",
+        // Replace with your form's pre-filled field ID (e.g. "entry.123456789")
         passkeyParam: "entry.REPLACE_WITH_ENTRY_ID",
         fallbackQrImage: "qr.png",
         pollMs: 60000,
@@ -191,7 +190,16 @@
       function buildQrPayload(passkey) {
         if (!CONFIG.formBaseUrl) return passkey;
         var sep = CONFIG.formBaseUrl.indexOf("?") === -1 ? "?" : "&";
-        return CONFIG.formBaseUrl + sep + encodeURIComponent(CONFIG.passkeyParam) + "=" + encodeURIComponent(passkey);
+        if (!CONFIG.passkeyParam || CONFIG.passkeyParam.indexOf("REPLACE_WITH") !== -1) {
+          return CONFIG.formBaseUrl;
+        }
+        return (
+          CONFIG.formBaseUrl +
+          sep +
+          encodeURIComponent(CONFIG.passkeyParam) +
+          "=" +
+          encodeURIComponent(passkey)
+        );
       }
 
       function renderQr(passkey) {
@@ -211,6 +219,14 @@
         }
       }
 
+      function isSkippedSafetyValue(val) {
+        var lower = val.toLowerCase();
+        if (lower.indexOf("safety talk") !== -1) return true;
+        if (/^https?:\/\//i.test(val)) return true;
+        if (/^\d+$/.test(val)) return true;
+        return false;
+      }
+
       function applySheetRows(rows) {
         var r, c, val, upper, passkey = "", rightTexts = [];
         for (r = 0; r < rows.length; r++) {
@@ -220,7 +236,7 @@
             upper = val.toUpperCase();
             if (upper.indexOf("CURRENT SHOP PASSKEY") !== -1 && rows[r + 1] && rows[r + 1][c]) {
               passkey = String(rows[r + 1][c]).replace(/^\s+|\s+$/g, "");
-            } else if (c >= 1 && val.toLowerCase().indexOf("safety talk") === -1) {
+            } else if (c >= 1 && !isSkippedSafetyValue(val)) {
               rightTexts.push(val);
             }
           }
